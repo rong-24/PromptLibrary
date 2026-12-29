@@ -10,7 +10,7 @@ const page = '提示词库.html';
 function check(ok, message) { if (!ok) throw Error(message); }
 function run(cwd, bin, args, input) {
   const r = spawnSync(bin, args, {
-    cwd, input, windowsHide:true, timeout:process.argv[2]==='daily' && ['ls-remote','fetch'].includes(args[0])?5000:60000, maxBuffer:16*1024*1024,
+    cwd, input, windowsHide:true, timeout:process.argv[2]==='daily' && ['ls-remote','fetch','api'].includes(args[0])?5000:60000, maxBuffer:16*1024*1024,
     env:{...process.env, GIT_LITERAL_PATHSPECS:'1', GIT_TERMINAL_PROMPT:'0', GH_PROMPT_DISABLED:'1',
       GCM_INTERACTIVE:'Never',GIT_ASKPASS:'',SSH_ASKPASS_REQUIRE:'never'}
   });
@@ -101,13 +101,21 @@ function librarySync(cwd,identify=githubRepo,verify=githubCheck) {
       check(createHash('sha256').update(bytes(e.source)).digest('hex')===e.sha256,'远端原文校验失败。');
     }
   }
+  function remoteHead(b){
+    // 个人库在绑定时已验证 GitHub CLI。只读克隆仍可完全不安装 gh。
+    if(b?.login){
+      const name=branch.split('/').map(encodeURIComponent).join('/');
+      return run(cwd,'gh',['api','--hostname','github.com','repos/'+b.repo+'/git/ref/heads/'+name,'--jq','.object.sha']).toString().trim();
+    }
+    return git('ls-remote','--exit-code','--refs','origin',ref).split(/\s+/)[0];
+  }
   function pull() {
     const b=saved(),repo=fetchRepo();
     check(!b || (b.repo===repo && b.branch===branch),'当前 origin 或分支与本机绑定不一致。');
     check(!git('status','--porcelain','--untracked-files=no'),'检测到未提交改动，保留现状，未同步。');
     check(!git('ls-files','--',page),'离线 HTML 不能被 Git 跟踪。');
     const head=git('rev-parse','HEAD');
-    const target=git('ls-remote','--exit-code','--refs','origin',ref).split(/\s+/)[0];
+    const target=remoteHead(b);
     check(/^[a-f0-9]{40}$/.test(target),'远端版本号无效。');
     if(target===head){
       const stamp=abs('.library/.local/index.sha256');
@@ -178,7 +186,7 @@ function librarySync(cwd,identify=githubRepo,verify=githubCheck) {
       'Git 中的索引或附件与本地不一致，未推送。');
     try {
       git('-c','remote.origin.mirror=false','push','--no-follow-tags','origin',sha+':'+ref);
-      check(git('ls-remote','--refs','origin',ref).split(/\s+/)[0]===sha,'推送后的远端版本尚未确认。');
+      check(remoteHead(account)===sha,'推送后的远端版本尚未确认。');
     } catch (err) {
       throw Error('未确认推送成功。原文和提交 '+sha+' 已保留，切勿重新入库或强推。'+err.message);
     }
