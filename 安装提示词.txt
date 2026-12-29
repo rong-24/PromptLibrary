@@ -1,5 +1,8 @@
 请按我选定的方式一次性配置当前电脑，保留其他项目、全局说明及同名但无关的技能。没有指定时只做本地预览，不推送。查看脚本后在库根目录操作，路径含空格时正确引用，Windows 使用 UTF-8。不要把临时文件、工作项目或整个用户目录复制进库。
 
+GitHub 两种模式的日常同步
+升级旧版时先确认本机模式与绑定，确认工作区干净后用 git fetch 获取对应分支，审阅上游差异，确认安全后只快进，重跑原有模式的安装，保留绑定与可见性。每台电脑每天首次使用时通过 node .library/kit-git/sync.cjs daily 获取精简目录。当天再次运行只读本机，不安装系统定时任务。仅收录或明确要求手动同步时额外检查远端。不要添加每次对话都联网拉取的规则。
+
 只读跟随
 确保有 Git 和 Node.js 18+，在固定目录用 Git 克隆 https://github.com/rong-24/PromptLibrary.git 或复用相同的独立克隆。核对 origin 后运行 node .library/kit-git/sync.cjs pull 和 node .library/tools/install.cjs install follow。不做写入绑定，不上传任何内容。
 
@@ -11,4 +14,4 @@
 从完整解压的固定目录运行 node .library/tools/install.cjs install local。只在本机保存，不上传。选择自建私人站点时改用 .library/kit-cloud/建站提示词.md，其他设备只需同一插件和云端启用.txt。
 
 完成时
-用 node .library/tools/install.cjs status 核对模式、目录与技能。用 node .library/tools/library.cjs match "阅读一下这篇论文" 及 "只翻译论文摘要" 验证正反例，确认回答原则在默认项中只占一条。不向真实库写测试内容。保留其他规则，只注册一套。若有旧版配置，先备份，确认是本库且用户授权切换后再迁移。成功简短报告模式与条目数。本消息不入库。
+用 node .library/tools/install.cjs status 核对模式、目录与技能。GitHub 模式再用 node .library/kit-git/sync.cjs status 核对本机日期与同步记录。用 node .library/tools/library.cjs match "阅读一下这篇论文" 及 "只翻译论文摘要" 验证正反例，确认回答原则在默认项中只占一条。不向真实库写测试内容。保留其他规则，只注册一套。若有旧版配置，先备份，确认是本库且用户授权切换后再迁移。成功简短报告模式与条目数。本消息不入库。

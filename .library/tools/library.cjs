@@ -56,11 +56,21 @@ function write(file,body) {
   fs.writeFileSync(tmp,body,{flag:'wx',mode:0o600});
   fs.renameSync(tmp,at(file));
 }
-function save(data) {
+// 只给本地匹配提供必要信息。专项正文在命中后单独读取。
+function rebuild(data,saveIndex=false) {
   const html = render(data);
-  write('.library/library.json',JSON.stringify(data,null,2)+'\n');
+  const compact=data.filter(e=>e.enabled).map(e=>e.isDefault
+    ? '默认 · '+e.title+'\n'+original(e)
+    : [e.title,e.source,e.triggers.join('、')].join(' | ')).join('\n');
+  const cache=at('.library/.local');
+  fs.mkdirSync(cache,{recursive:true,mode:0o700});
+  if(fs.realpathSync(cache)!==path.join(fs.realpathSync(root),'.library','.local'))throw Error('本地缓存目录异常。');
+  if(saveIndex)write('.library/library.json',JSON.stringify(data,null,2)+'\n');
+  write('.library/.local/context.txt',compact+'\n');
   write('提示词库.html',html);
+  write('.library/.local/index.sha256',hash(read('.library/library.json')));
 }
+function save(data) {rebuild(data,true);}
 function tags(input) {
   if (!Array.isArray(input)) throw Error('请提供匹配短语。');
   const list = Array.from(new Set(input.map(x=>String(x).trim()).filter(Boolean)));
@@ -130,7 +140,7 @@ if (require.main===module) {
   const [cmd,...args]=process.argv.slice(2);
   const json=v=>console.log(JSON.stringify(v,null,2));
   try {
-    if (cmd==='build') write('提示词库.html',render(catalog()));
+    if (cmd==='build') rebuild(catalog());
     else if (cmd==='match') json(route(args.length?args.join(' '):fs.readFileSync(0,'utf8')));
     else if (cmd==='show') process.stdout.write(show(args[0]));
     else if (cmd==='list') json(catalog().map(({id,title,enabled,triggers,isDefault})=>({id,title,enabled,triggers,isDefault:!!isDefault})));

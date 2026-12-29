@@ -26,6 +26,13 @@ assert.throws(()=>run('install','github'),/绑定/);
 fs.writeFileSync(path.join(root,'.git','prompt-library.json'),JSON.stringify({repo:'example/sample',branch:'main',ownerId:1,repositoryId:2,visibility:'private'}));
 run('install','github');assert.equal(JSON.parse(run('status')).mode,'github');
 assert.equal(get().split('<!-- promptlibrary:begin -->').length,2);
+assert(get().includes('sync.cjs" daily')&&get().includes('之后只读本地')&&!get().includes('每个新任务在'));
+const compact=fs.readFileSync(path.join(root,'.library/.local/context.txt'),'utf8');
+for(const e of JSON.parse(fs.readFileSync(path.join(root,'.library/library.json'),'utf8')).filter(e=>e.enabled)){
+  assert(compact.includes(e.title));
+  if(e.isDefault)assert(compact.includes(fs.readFileSync(path.join(root,e.source),'utf8')));
+  else assert(compact.includes(e.source));
+}
 run('uninstall');assert.equal(get(),original);
 fs.writeFileSync(override,'优先设置');
 run('install','sites');assert.equal(JSON.parse(run('status')).mode,'sites');

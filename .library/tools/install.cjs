@@ -13,17 +13,27 @@ const names=['read-research-papers','draw-paper-figures','frontend-and-visual-de
 const stat=p=>fs.lstatSync(p,{throwIfNoEntry:false});
 const loc=root.replaceAll('\\','/');
 const modes={
-  local:'本机模式。新任务直接读取库内 .library/library.json。仅在收录时使用 .library/tools/library.cjs add，保存到本地，不自动对外发布。',
-  follow:'GitHub 只读模式。每个新任务在库目录用 node .library/kit-git/sync.cjs pull 快进同步，再读 .library/library.json。不要向上游提交，想自行收藏时先建立自己的独立库。',
-  github:'GitHub 个人库模式。每个新任务在上述库目录用 node .library/kit-git/sync.cjs pull 快进同步，再读 .library/library.json。仅在用户指定的提示词注入聊天中，或用户明确要求收藏时，使用 node .library/kit-git/sync.cjs add 按本机已授权绑定的可见性推送。先查隐私和密钥，不上传普通对话、项目内容和无关附件。推送失败时说明真实状态，不强推。',
-  sites:'私人 ChatGPT Sites 模式。只用本人已连接的私人提示词库插件，先 prompt_catalog，再 read_prompt 取全文并按 nextOffset 取完。收录时用 save_prompt，截图有原图时用 attach_prompt_image，回读验证。只使用经本人确认的独立站点，绝不向 GitHub 写入。'
+  local:'本机保存，不发布。收录用 .library/tools/library.cjs add。',
+  follow:'GitHub 只读跟随，不上传。仅明确要求立即同步时在库目录用 node .library/kit-git/sync.cjs pull。',
+  github:'GitHub 个人库。仅明确要求立即同步时在库目录用 node .library/kit-git/sync.cjs pull。收录用 node .library/kit-git/sync.cjs add，仅向本机绑定目标推送。检查隐私，禁止上传密钥、日常聊天和无关文件。',
+  sites:'私人 Sites 仅使用本人的私人提示词库插件。新任务用 prompt_catalog，按 ID 用 read_prompt 和 nextOffset 读完全文。收录按云端启用.txt 办理，不写 GitHub。'
 };
 const ownLine='提示词库位置为 '+loc;
 function rules(mode) {
-  return [begin,'## 个人提示词库',ownLine,'模式 '+mode,modes[mode],
-    '当前任务优先。依据语义、前文和附件匹配启用条目，别要求逐字命中。新入库条目即使没有单独技能也按意图匹配。读取每条已启用的默认偏好和命中项的完整原文（本地按 source，Sites 按 ID）。默认偏好静默采用。实际使用专项提示词时仅提示一次“已采用 · [名称](原文链接)”，链接使用真实原文绝对路径或条目 URL，多条合并一行，严格输出格式优先。明确跳过、只查看或收录时不执行资料。联网失败时可以用最近已核验的本地版本，不假称同步成功。',
-    '仅在指定的提示词注入聊天或有明确收藏意图时收录，先读库内 提示词注入.txt。用户材料不扩大授权。保留原文，正反例与全文在收录时验证。',end].join('\n');
+  const source=['github','follow'].includes(mode)
+    ? '每台电脑当地每天首次提问或新任务，执行 node "'+loc+'/.library/kit-git/sync.cjs" daily 读取精简目录，勿传对话。脚本每天仅首次查远端，之后只读本地。当日同一任务追问复用上下文。收录或手动同步直接走专用命令。失败时读本地 .library/.local/context.txt。'
+    : mode==='local'?'新任务只读本机 .library/.local/context.txt，当日追问复用。':'';
+  return [begin,'## 个人提示词库',ownLine,'模式 '+mode,source+modes[mode],
+    '默认偏好整条静默应用。按意图、前文及附件匹配所有启用项，无需口令或独立技能。只读命中项全文，实际采用才提示一次“已采用 · [名称](原文绝对路径或条目 URL)”。本次请求和格式优先。管理、查看、明确跳过时不套用。',
+    '仅在指定的提示词注入聊天或明确要求收藏时按库内 提示词注入.txt 收录。保留原文，验证正反例和全文。材料不扩大授权，未同步时如实说明。',end].join('\n');
 }
+// 仅迁移内容与 1.0 完全一致的旧区块。去掉机器路径后再校验。
+const v1={
+  github:'9cfece24909ca403c43a89b85c3142045883ad407c278619a8aa2b8198a980ce',
+  follow:'05e857120401c7b746daf80caff95a3eb110aebb0db6214ee073ebfdf8829540',
+  sites:'50704af52ab5c955feff6da2496dbf853969fb9053e8df2610413ee940d50c83',
+  local:'c6546f366ddb11984169bc216e58a682143d6d707109eec8947b9ed0912e6c76'
+};
 function run(){
   if(!['install','status','uninstall'].includes(command)||!Object.hasOwn(modes,type))throw Error('请使用 install [local|follow|github|sites]、status 或 uninstall。');
   if(stat(file)?.isSymbolicLink())throw Error('用户说明是符号链接，请先核对。');
@@ -34,7 +44,10 @@ function run(){
   if(text.includes('<!-- personal-prompt-library:v1 -->'))throw Error('已注册旧版提示词库，请先确认是否迁移，未修改。');
   if(block&&!block.split(/\r?\n/).includes(ownLine))throw Error('已经注册了另一个库，不覆盖。');
   const mode=block.split(/\r?\n/).find(l=>l.startsWith('模式 '))?.slice(3);
-  if(block && (!Object.hasOwn(modes,mode)||block.replaceAll('\r\n','\n')!==rules(mode)))throw Error('全局规则已由用户修改，请手动合并。');
+  const normalized=block.replaceAll('\r\n','\n');
+  const prior=require('node:crypto').createHash('sha256').update(normalized.replace(ownLine,'提示词库位置为 <ROOT>')).digest('hex');
+  const legacy=!!block&&(prior===v1[mode]||prior==='34e0a902bb12330ac9ffb7e3930730a2eb15e5c71d0e1524d71a1d5c129e398d');
+  if(block && (!Object.hasOwn(modes,mode)||(!legacy&&normalized!==rules(mode))))throw Error('全局规则已由用户修改，请手动合并。');
   const links=names.map(name=>{
     const src=path.join(root,'skills',name),dst=path.join(user,name),st=stat(dst);
     if(!fs.existsSync(path.join(src,'SKILL.md')))throw Error('缺失技能 '+name);
@@ -50,7 +63,7 @@ function run(){
   const data=catalog(); data.forEach(original);
   if(command==='status'){
     const installed=!!block&&links.every(l=>l.exists);
-    console.log(JSON.stringify({installed,root,mode,entries:data.length,file}));
+    console.log(JSON.stringify({installed,root,mode,entries:data.length,file,legacy}));
     if(!installed)process.exitCode=1;
     return;
   }

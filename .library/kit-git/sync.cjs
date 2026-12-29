@@ -3,17 +3,18 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const {spawnSync} = require('node:child_process');
-const {createHash} = require('node:crypto');
+const {createHash,randomUUID} = require('node:crypto');
 const index = '.library/library.json';
 const page = '提示词库.html';
 
 function check(ok, message) { if (!ok) throw Error(message); }
 function run(cwd, bin, args, input) {
   const r = spawnSync(bin, args, {
-    cwd, input, windowsHide:true, maxBuffer:16*1024*1024,
-    env:{...process.env, GIT_LITERAL_PATHSPECS:'1', GIT_TERMINAL_PROMPT:'0', GH_PROMPT_DISABLED:'1'}
+    cwd, input, windowsHide:true, timeout:process.argv[2]==='daily' && ['ls-remote','fetch'].includes(args[0])?5000:60000, maxBuffer:16*1024*1024,
+    env:{...process.env, GIT_LITERAL_PATHSPECS:'1', GIT_TERMINAL_PROMPT:'0', GH_PROMPT_DISABLED:'1',
+      GCM_INTERACTIVE:'Never',GIT_ASKPASS:'',SSH_ASKPASS_REQUIRE:'never'}
   });
-  check(!r.error, bin+' 无法启动，请先检查安装和路径。');
+  check(!r.error, bin+' 运行失败或超时，请检查网络和安装路径。');
   check(r.status===0, bin+' '+args[0]+' 失败。'+r.stderr.toString().trim());
   return r.stdout;
 }
@@ -31,6 +32,27 @@ function githubCheck(cwd,repo,visibility,branch) {
   check(remote.visibility===visibility,'GitHub 可见性与绑定范围不一致，停止收录。');
   check(remote.default_branch===branch,'请先切换到目标仓库的默认分支。');
   return {ownerId:user.id,repositoryId:remote.id,login:user.login};
+}
+// 用本机日历日，避免 UTC 日期在本地早晨才切换。每份克隆维护自己的标记。
+function localDay(now=new Date()){
+  return [now.getFullYear(),now.getMonth()+1,now.getDate()].map(n=>String(n).padStart(2,'0')).join('-');
+}
+function record(cwd){
+  try{return JSON.parse(fs.readFileSync(path.join(cwd,'.library/.local/day.json'),'utf8'));}
+  catch{return null;}
+}
+function mark(cwd,day,state,revision){
+  const dir=path.join(cwd,'.library/.local');
+  fs.mkdirSync(dir,{recursive:true,mode:0o700});
+  check(fs.realpathSync(dir)===path.join(fs.realpathSync(cwd),'.library','.local'),'本地缓存路径异常。');
+  const tmp=path.join(dir,'.day-'+randomUUID());
+  fs.writeFileSync(tmp,JSON.stringify({day,state,revision})+'\n',{mode:0o600,flag:'wx'});
+  fs.renameSync(tmp,path.join(dir,'day.json'));
+}
+function daily(cwd,open=librarySync,day=localDay()){
+  // 热路径只读本机文件，连 git 进程都不启动。
+  if(record(cwd)?.day===day)return {state:'cached'};
+  return open(cwd).once(day);
 }
 function librarySync(cwd,identify=githubRepo,verify=githubCheck) {
   const abs=x=>path.resolve(cwd,x);
@@ -66,25 +88,52 @@ function librarySync(cwd,identify=githubRepo,verify=githubCheck) {
       '用户、仓库或分支发生变化。请重新核对授权。');
     return actual;
   }
+  function validateSnapshot(target){
+    const bytes=p=>run(cwd,'git',['show',target+':'+p]);
+    const entries=JSON.parse(bytes(index));
+    check(Array.isArray(entries),'远端目录格式异常。');
+    const paths=new Set(git('ls-tree','-rz','--name-only',target,'--','原始收藏','.library/资料').split('\0'));
+    for(const e of entries){
+      check(e.source && typeof e.title==='string' && Array.isArray(e.triggers),'远端条目格式异常。');
+      for(const f of [e.source,e.attachment,e.linkFile].filter(Boolean)){
+        check(paths.has(f) && !f.includes('\\') && !f.split('/').includes('..'),'远端来源缺失或路径异常。');
+      }
+      check(createHash('sha256').update(bytes(e.source)).digest('hex')===e.sha256,'远端原文校验失败。');
+    }
+  }
   function pull() {
     const b=saved(),repo=fetchRepo();
     check(!b || (b.repo===repo && b.branch===branch),'当前 origin 或分支与本机绑定不一致。');
     check(!git('status','--porcelain','--untracked-files=no'),'检测到未提交改动，保留现状，未同步。');
     check(!git('ls-files','--',page),'离线 HTML 不能被 Git 跟踪。');
-    git('fetch','--no-tags','origin',ref);
-    const head=git('rev-parse','HEAD'),target=git('rev-parse','FETCH_HEAD');
+    const head=git('rev-parse','HEAD');
+    const target=git('ls-remote','--exit-code','--refs','origin',ref).split(/\s+/)[0];
+    check(/^[a-f0-9]{40}$/.test(target),'远端版本号无效。');
+    if(target===head){
+      const stamp=abs('.library/.local/index.sha256');
+      const digest=createHash('sha256').update(fs.readFileSync(abs(index))).digest('hex');
+      if(!fs.existsSync(abs(page))||!fs.existsSync(abs('.library/.local/context.txt'))||
+        !fs.existsSync(stamp)||fs.readFileSync(stamp,'utf8')!==digest)
+        run(cwd,process.execPath,['.library/tools/library.cjs','build']);
+      return {repo,branch,revision:head,changed:false};
+    }
+    // 不重复下载已取回、需要人工审阅的版本。
+    let present=false;
+    try{git('cat-file','-e',target+'^{commit}');present=true;}catch{}
+    if(!present)git('fetch','--no-tags','--no-recurse-submodules','origin',ref);
     check(git('merge-base',head,target)===head,'有尚未推送的本地提交或双方已分叉。请先核对，未强推或覆盖。');
     check(!git('ls-tree','--name-only',target,'--',page),'远端不能跟踪本地生成的 HTML。');
-    if(target!==head){
-      const paths=git('diff','--name-only','--no-renames','-z',head,target).split('\0').filter(Boolean);
-      check(paths.every(p=>p===index||/^原始收藏\/[^/\\]+\.(?:md|jpe?g|png|gif|webp)$/i.test(p)),
-        '上游包含索引和原文之外的改动。请先核对变更，确认后再手动快进。');
-      const tree=git('ls-tree','-rz',target,'--',index,'原始收藏').split('\0').filter(Boolean);
-      check(tree.every(row=>row.startsWith('100644 blob ')),'远端资料含非常规文件，未自动合并。');
-      git('merge','--ff-only','--no-overwrite-ignore',target);
-    }
-    if(target!==head || !fs.existsSync(abs(page)))run(cwd,process.execPath,['.library/tools/library.cjs','build']);
-    return {repo,branch,revision:target};
+    const paths=git('diff','--name-only','--no-renames','-z',head,target).split('\0').filter(Boolean);
+    check(paths.every(p=>p===index||/^原始收藏\/[^/\\]+\.(?:md|jpe?g|png|gif|webp)$/i.test(p)),
+      '上游包含索引和原文之外的改动。请先核对变更，确认后再手动快进。');
+    const tree=git('ls-tree','-rz',target,'--',index,'原始收藏').split('\0').filter(Boolean);
+    check(tree.every(row=>row.startsWith('100644 blob ')),'远端资料含非常规文件，未自动合并。');
+    validateSnapshot(target);
+    check(git('rev-parse','HEAD')===head && !git('status','--porcelain','--untracked-files=no'),
+      '检查期间出现其他修改，保留本地文件。');
+    git('merge','--ff-only','--no-overwrite-ignore',target);
+    run(cwd,process.execPath,['.library/tools/library.cjs','build']);
+    return {repo,branch,revision:target,changed:true};
   }
   function add(payload) {
     check(saved(),'未绑定自己的 GitHub 仓库，不会推送到模板作者的仓库。');
@@ -135,21 +184,66 @@ function librarySync(cwd,identify=githubRepo,verify=githubCheck) {
     }
     return {...result,commit:sha,pushed:true};
   }
-  return {bind,pull,add};
+  const exclusive=fn=>(...args)=>{
+    const lock=path.join(dir,'prompt-library-sync.lock');
+    try{fs.writeFileSync(lock,String(process.pid),{flag:'wx',mode:0o600});}
+    catch(e){
+      if(e.code!=='EEXIST')throw e;
+      const stat=fs.statSync(lock);
+      if(Date.now()-stat.mtimeMs<600000)throw Error('库正在同步或收录中，请稍后重试。');
+      fs.unlinkSync(lock);
+      fs.writeFileSync(lock,String(process.pid),{flag:'wx',mode:0o600});
+    }
+    try{return fn(...args);}finally{fs.unlinkSync(lock);}
+  };
+  function once(day){
+    // 两个新对话同时启动时，获得写锁后再次核对日期。
+    if(record(cwd)?.day===day)return {state:'cached'};
+    try{
+      const result=pull();
+      const state=result.changed?'updated':'current';
+      mark(cwd,day,state,result.revision);
+      return {state,...result};
+    }catch(e){
+      // 无网、分叉或上游有代码改动时不在每次提问上重试。用户仍可显式 pull。
+      mark(cwd,day,'offline-or-review');
+      throw e;
+    }
+  }
+  function remember(fn){
+    return exclusive((...args)=>{
+      const result=fn(...args);
+      // 写入或手动同步已经核对远端，当天免重复检查。记账失败不改变推送结果。
+      try{mark(cwd,localDay(),'current',result.commit||result.revision||git('rev-parse','HEAD'));}catch{}
+      return result;
+    });
+  }
+  return {bind:exclusive(bind),pull:remember(pull),add:remember(add),once:exclusive(once)};
+}
+function main(){
+  const cwd=path.resolve(__dirname,'../..');
+  const [action,a,b]=process.argv.slice(2);
+  if(action==='daily'){
+    try{daily(cwd);}
+    catch(e){console.error('今天未能确认更新，继续使用本机版本。'+e.message);}
+    const context=path.join(cwd,'.library/.local/context.txt');
+    if(!fs.existsSync(context))run(cwd,process.execPath,['.library/tools/library.cjs','build']);
+    process.stdout.write(fs.readFileSync(context));
+    return;
+  }
+  if(action==='status'){console.log(JSON.stringify(record(cwd)));return;}
+  const sync=librarySync(cwd);
+  let result;
+  if(action==='bind')result=sync.bind(a,b);
+  else if(action==='pull')result=sync.pull();
+  else if(action==='add'){
+    const input=JSON.parse(fs.readFileSync(a||0,'utf8'));
+    if(b)input.body=fs.readFileSync(b,'utf8');
+    result=sync.add(input);
+  } else throw Error('用法：daily、status、bind OWNER/REPO --private 或 --public、pull、add [元数据.json] [原文文件]');
+  console.log(JSON.stringify(result));
 }
 if(require.main===module){
-  try{
-    const sync=librarySync(path.resolve(__dirname,'../..'));
-    const [action,a,b]=process.argv.slice(2);
-    let result;
-    if(action==='bind')result=sync.bind(a,b);
-    else if(action==='pull')result=sync.pull();
-    else if(action==='add'){
-      const input=JSON.parse(fs.readFileSync(a||0,'utf8'));
-      if(b)input.body=fs.readFileSync(b,'utf8');
-      result=sync.add(input);
-    } else throw Error('用法：bind OWNER/REPO --private 或 --public，pull，add [元数据.json] [原文文件]');
-    console.log(JSON.stringify(result));
-  }catch(err){console.error(err.message);process.exitCode=1}
+  try{main();}catch(e){console.error(e.message);process.exitCode=1;}
 }
-module.exports={librarySync,githubRepo};
+module.exports={librarySync,githubRepo,localDay,daily,record};

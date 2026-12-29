@@ -9,20 +9,30 @@
 在每台电脑的 Codex 里各发一次下面这段。需要 Git 和 Node.js 18 或以上版本。
 
 ```text
-请只读跟随 https://github.com/rong-24/PromptLibrary 。把它克隆到本机固定目录，已有同一克隆就复用。先审阅脚本，按「安装提示词.txt」的只读模式装到我的 Codex 用户级配置，保留其他设置。验证拉取和「阅读一下这篇论文」的匹配。不要上传我的内容。
+请只读跟随 https://github.com/rong-24/PromptLibrary 。把它克隆到本机固定目录，已有同一克隆就复用。先审阅脚本，按「安装提示词.txt」的只读模式装到我的 Codex 用户级配置，保留其他设置。启用每天首次使用时同步。验证拉取和「阅读一下这篇论文」的匹配。不要上传我的内容。
 ```
 
-在新的项目聊天里正常提问即可。同步由 Codex 按本机规则在任务开始时发起。断网时使用最近一次拉取的版本。只点 GitHub 的 Follow 或 Star 不会配置电脑。
+在新的项目聊天里正常提问即可。每台电脑按当地日期，每天首次使用时查一次 GitHub 版本号，更新后才下载。同一天切换聊天或项目都用本地副本。没有后台轮询，不发送聊天内容。断网时继续使用本地版本。只点 GitHub 的 Follow 或 Star 不会配置电脑。
 
 ## 我也想收录自己的提示词
 
 把这一段发给 Codex，再把这个聊天置顶为 **提示词注入**。需要 Git、Node.js 和登录了本人账号的 GitHub CLI。
 
 ```text
-这个聊天叫「提示词注入」。请用 https://github.com/rong-24/PromptLibrary 作为模板，在我自己的 GitHub 账号下新建独立的私有仓库 PromptLibrary。若本人已有同名库，先验证用途及权限，不覆盖。按仓库「安装提示词.txt」的个人库模式安装。我授权将今后明确收录的提示词及其原图同步到我的这个私有库。读「提示词注入.txt」作为后续规则。本消息不入库。
+这个聊天叫「提示词注入」。请用 https://github.com/rong-24/PromptLibrary 作为模板，在我自己的 GitHub 账号下新建独立的私有仓库 PromptLibrary。若本人已有同名库，先验证用途及权限，不覆盖。按仓库「安装提示词.txt」的个人库模式安装，并启用每天首次使用时同步。我授权将今后明确收录的提示词及其原图同步到我的这个私有库。读「提示词注入.txt」作为后续规则。本消息不入库。
 ```
 
 换电脑时让 Codex 克隆你自己的库，按同样的个人库模式安装。模板副本有独立历史，后续收藏互不影响。需要公开时，由库主明确指定目标和公开范围。[GitHub 同步细节](.library/kit-git/说明.md)
+
+## 已经装过旧版
+
+在旧电脑上发一次下面这段。首次升级涉及脚本和技能变更，需要审阅后快进。日常收藏会自动同步。
+
+```text
+请把本机 PromptLibrary 升级到最新版，保留已绑定的账号、可见性和读写模式。先确认没有未提交内容，核对 origin，拉取并审阅上游差异后只做快进更新。按新版安装提示词.txt 重新应用原模式，启用每天首次使用时同步并验证。日常只读本地，取消每个新任务联网拉取的旧规则。不要向仓库写测试数据。
+```
+
+想马上看到其他设备刚收录的内容，直接说「现在同步一下提示词库」。在本机收藏时立即检查远端并推送，不用等到第二天。遇到断网、文件冲突或上游脚本改动，同步可能延后。[每天如何同步](.library/kit-git/说明.md)
 
 ## 里面有什么
 
@@ -59,7 +69,7 @@ node .library/kit-git/test.cjs
 node .library/kit-cloud/test.cjs
 ```
 
-检查本机安装用 `node .library/tools/install.cjs status`。取消脚本注册的规则及技能链接用 `node .library/tools/install.cjs uninstall`，原文和远程库保留。
+检查本机安装用 `node .library/tools/install.cjs status`。取消本机规则及技能链接用 `node .library/tools/install.cjs uninstall`，原文和远程库保留。
 </details>
 
 论文绘图资料来自 [Dsadd4/AgentFigureGallery](https://github.com/Dsadd4/AgentFigureGallery)，保留[上游说明](.library/资料/AgentFigureGallery/README.zh-CN.md)与 [MIT 许可](.library/资料/AgentFigureGallery/LICENSE)。

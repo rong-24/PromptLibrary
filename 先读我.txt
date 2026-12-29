@@ -3,10 +3,10 @@
 想一直用？在 Codex 里打开完整解压后的文件夹，只选下面一句发给它。
 
 跟随公开库更新
-请按安装提示词.txt 的只读模式安装，使用 https://github.com/rong-24/PromptLibrary ，在新任务前拉取，不向这个库写入。
+请按安装提示词.txt 的只读模式安装，使用 https://github.com/rong-24/PromptLibrary ，每天首次使用时同步，平时只读本地，不向这个库写入。
 
 自己收藏，多台电脑共用
-请用 https://github.com/rong-24/PromptLibrary 作模板，在我自己的 GitHub 上创建独立私有库 PromptLibrary，按安装提示词.txt 的个人库模式配置。我授权将明确收录的提示词和原图写入这个私有库。本聊天叫「提示词注入」，后续执行提示词注入.txt，本消息不入库。
+请用 https://github.com/rong-24/PromptLibrary 作模板，在我自己的 GitHub 上创建独立私有库 PromptLibrary，按安装提示词.txt 的个人库模式配置并启用每天首次使用时同步。我授权将明确收录的提示词和原图写入这个私有库。本聊天叫「提示词注入」，后续执行提示词注入.txt，本消息不入库。
 
 自己收藏，用私人的 ChatGPT Sites
 请按 .library/kit-cloud/建站提示词.md 用我的账号创建仅本人可见的独立站点并核验。完成后把本聊天设为「提示词注入」。以后其他电脑只需连接自己的插件并复制云端启用.txt。
