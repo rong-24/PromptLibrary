@@ -1,0 +1,14 @@
+请按我选定的方式一次性配置当前电脑，保留其他项目、全局说明及同名但无关的技能。没有指定时只做本地预览，不推送。查看脚本后在库根目录操作，路径含空格时正确引用，Windows 使用 UTF-8。不要把临时文件、工作项目或整个用户目录复制进库。
+
+只读跟随
+确保有 Git 和 Node.js 18+，在固定目录用 Git 克隆 https://github.com/rong-24/PromptLibrary.git 或复用相同的独立克隆。核对 origin 后运行 node .library/kit-git/sync.cjs pull 和 node .library/tools/install.cjs install follow。不做写入绑定，不上传任何内容。
+
+个人库
+使用我明确指定的本人仓库和可见性。若要求从模板创建私有库，用本人 GitHub 账号的 Use this template 功能或 gh repo create 创建独立的私有副本。用 Git 克隆，不能把下载包当成克隆。安装前检查 Git、Node.js 18+、GitHub CLI 和 gh 当前身份。核实 origin、仓库归属、默认分支、可见性、推送权限。只在此克隆内配置 Git 提交身份，使用本人的 GitHub 用户名与 GitHub 的 ID+用户名@users.noreply.github.com 邮箱。没有登录时由本人完成 GitHub 登录，不要索要令牌。
+运行 node .library/kit-git/sync.cjs pull 。将 OWNER/REPO 替换为本人的真实仓库，按我的明确授权运行 node .library/kit-git/sync.cjs bind OWNER/REPO --private 。只有我明确授权公开内容时才改成 --public 。核对返回值后运行 node .library/tools/install.cjs install github。授权只存在本机。后续按「提示词注入.txt」收录。
+
+本机模式
+从完整解压的固定目录运行 node .library/tools/install.cjs install local。只在本机保存，不上传。选择自建私人站点时改用 .library/kit-cloud/建站提示词.md，其他设备只需同一插件和云端启用.txt。
+
+完成时
+用 node .library/tools/install.cjs status 核对模式、目录与技能。用 node .library/tools/library.cjs match "阅读一下这篇论文" 及 "只翻译论文摘要" 验证正反例，确认回答原则在默认项中只占一条。不向真实库写测试内容。保留其他规则，只注册一套。若有旧版配置，先备份，确认是本库且用户授权切换后再迁移。成功简短报告模式与条目数。本消息不入库。

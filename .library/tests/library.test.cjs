@@ -1,0 +1,35 @@
+'use strict';
+const fs = require('node:fs');
+const path = require('node:path');
+const assert=require('node:assert/strict');
+const {execFileSync} = require('node:child_process');
+const project=path.resolve(__dirname,'../..');
+const folder = fs.mkdtempSync(path.join(require('node:os').tmpdir(),'prompt-sandbox-'));
+for (const f of ['.library/library.json','.library/tools','原始收藏','.library/资料/AgentFigureGallery']) fs.cpSync(path.join(project,f),path.join(folder,f),{recursive:true});
+const lib=require(path.join(folder,'.library/tools/library.cjs'));
+const run=(cmd,arg)=>execFileSync(process.execPath,['.library/tools/library.cjs',cmd,arg],{cwd:folder,encoding:'utf8'});
+const current=lib.catalog();
+const all=current.map(entry=>lib.original(entry));
+for (const entry of current) {
+  const bytes=fs.readFileSync(path.join(project,entry.source),'utf8');
+  assert.equal(lib.original(entry),bytes);
+  if (entry.enabled)assert.equal(run('show',entry.id),bytes);
+}
+const sample='\n   这篇原文不修改。 $&  <script>alert(1)</script>   \n  01\n\n尾  \n';
+const input={body:sample,title:'一份测试短语',triggers:['整理临时条目一〇一']};
+assert.throws(()=>lib.update('add',{...input,check:{yes:'无关',no:'整理临时条目一〇一'}}),/验证失败/);
+input.check={yes:'今天处理整理临时条目一〇一',no:'只看之前的条目'};
+const {id}=lib.update('add',input);
+assert.equal(lib.show(id),sample);
+assert.equal(lib.update('add',input).duplicate,true);
+assert.throws(()=>lib.update('add',{...input,body:'新版本正文'}),/同名/);
+assert.ok(!fs.readFileSync(path.join(folder,'提示词库.html'),'utf8').includes(sample));
+assert.deepEqual(lib.route(input.triggers[0]).map(h=>h.id),[id]);
+lib.update('rules',{id,triggers:input.triggers,enabled:false});
+assert.deepEqual(lib.route(input.triggers[0]),[]);
+assert.throws(()=>lib.show(id),/停用/);
+assert.deepEqual(lib.catalog().slice(0,current.length).map(entry=>lib.original(entry)),all);
+const test=lib.catalog().find(e=>e.id===id);
+fs.appendFileSync(path.join(folder,test.source),'x');
+assert.throws(()=>lib.original(test),/校验/);
+console.log('隔离测试通过。核对原文、原样入库、查重、防覆盖、转义、试配、停用及校验失败处理。');

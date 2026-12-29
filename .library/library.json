@@ -1,0 +1,82 @@
+[
+  {
+    "id": "paper",
+    "title": "论文阅读",
+    "skill": "read-research-papers",
+    "enabled": true,
+    "source": "原始收藏/论文精读.md",
+    "attachment": "原始收藏/论文精读.jpg",
+    "kind": "截图转录",
+    "triggers": [
+      "看论文",
+      "读论文",
+      "读文献",
+      "讲论文",
+      "看这篇 paper",
+      "解读这篇文章"
+    ],
+    "sha256": "eee3832a09ce628044b6ffff2dd9407d7959e2e7901f583ccb2545fa686dce9c"
+  },
+  {
+    "id": "figure",
+    "title": "论文绘图",
+    "skill": "draw-paper-figures",
+    "enabled": true,
+    "source": ".library/资料/AgentFigureGallery/上游指引.md",
+    "linkFile": "原始收藏/科研绘图.md",
+    "kind": "GitHub",
+    "triggers": [
+      "论文绘图",
+      "科研绘图",
+      "论文画图",
+      "科研作图",
+      "方法图",
+      "模型架构图",
+      "论文配图",
+      "论文作图",
+      "实验对比图"
+    ],
+    "sha256": "54d57e8a54a3b0a84bd3c207f11e8037136ba6c9c63e91a8b9a25491238b5852"
+  },
+  {
+    "id": "design",
+    "title": "前端与审美",
+    "skill": "frontend-and-visual-design",
+    "enabled": true,
+    "source": "原始收藏/前端打磨.md",
+    "kind": "原文",
+    "triggers": [
+      "前端",
+      "网页",
+      "审美",
+      "好看",
+      "配色",
+      "排版",
+      "美化",
+      "有质感",
+      "动效",
+      "封面设计",
+      "视觉设计"
+    ],
+    "sha256": "d0267be7108a2a39643a58f0145b42a553c10aa381099498b1ab77b3f61dcd16"
+  },
+  {
+    "id": "item-9a9d0f96aebdf0b7",
+    "title": "回答原则",
+    "source": "原始收藏/item-9a9d0f96aebdf0b7.md",
+    "enabled": true,
+    "triggers": [
+      "回答原则",
+      "直接回答",
+      "开门见山地回答",
+      "信息密度优先",
+      "回答直白一点",
+      "说话直截了当",
+      "回答简洁一点",
+      "直说结论"
+    ],
+    "kind": "原文",
+    "sha256": "9a9d0f96aebdf0b718fac8f5ff5e2a117e89851047dc7ce2f041b34e714c762c",
+    "isDefault": true
+  }
+]
